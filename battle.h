@@ -60,6 +60,7 @@ struct Battle
   Crew_task crew;
   Engine_task engine;
   int target;
+  bool can_surrender;  // Asciiverse: police and hunters take prisoners
 
 // Constructor/Destructor
   Battle();
@@ -68,11 +69,16 @@ struct Battle
   void add_enemy(Ship enemy);
   void init();
 // In-battle functions
-  int main_loop();  // Asciiverse: 1 won, 0 got away, -1 lost
+  int main_loop();  // Asciiverse: 1 won, 0 got away, -1 lost, -2 surrendered
   void update_ranges();
   void player_turn();
   void enemy_turn();
   void hit_with_weapon(Ship &ship, Ship_part &weapon);
+// Asciiverse: one way of firing for both sides, ranges, and the enemy's mind
+  void fire_guns(Ship &shooter, Crew_task shooter_crew, Ship &target,
+                 int range, bool player);
+  void upkeep(Ship &ship, Crew_task ship_crew);
+  void enemy_orders(Combat_ship &en);
 // Interface functions
   void add_message(std::string message);
   void set_crew_task();

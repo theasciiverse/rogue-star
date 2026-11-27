@@ -29,13 +29,51 @@ Whales meant and which choices were made without him.
   never showed (the pirates' hail did that); measured on the plain text
   now, at most 80 wide.
 
+## Weapon ranges and more ship parts
+
+- `battle.cpp`, `battle.h`: Whales' "TODO: Implment weapon ranges". Every
+  gun has a reach and holds its charge until the target is that close;
+  the battle screen lists your guns with their reach and state. His two
+  copies of the firing code are one (`fire_guns`), as his own TODO asked,
+  and the crew, shields and repairs are one `upkeep` for both sides. The
+  enemy's crew bonus no longer came from your crew's task (a bug). The
+  enemy now closes until its guns reach, then holds and evades, fixes ion
+  damage first, and runs with no gun working; a ship whose guns are all
+  wrecked strikes its colours. A part destroyed by a hit no longer leaves
+  the message reading past the end of the list.
+- `ship.h`, `ship.cpp`, `data.cpp`: fifteen new parts, added after his
+  seven so old saves keep theirs: mass driver, laser array, missile rack
+  and ion cannon (knocks parts out once the shields are down; the crew's
+  "Fix EMP" task, which had nothing to fix, now matters), heavy plating,
+  deflector shield, spare fuel tank, ECM suite, repair drones, survey
+  scanner, large cargo hold, crew quarters, and an engine for each of the
+  other three fuels (RF-2 Scoop Drive on raw fuel, HX-4 H2 Drive on
+  hydrogen, Fusion Torch on uranium). His "test device" is the targeting
+  unit, in the same place. Devices have a kind and a power.
+- One engine at a time (his "TODO: Limit us to one engine"): buying an
+  engine trades the old one in, and the dock buys back fuel the new one
+  cannot burn. The fuel tank is 1000 plus the spare tanks (his "TODO:
+  Chaaaaange" on `fuel_cap`). A wrecked or ion-struck engine gives no
+  evasive speed. Berths' bunks (defined, never used) are the room for
+  hiring crew.
+- `interface.cpp`: the dock shows what the selected part does; its price
+  and amount columns scroll with the list (they stayed put); the "U"
+  upgrade key, which only printed "Not implemented", is gone.
+- `planet.cpp`: a world that does not trade a fuel sold it at the dock for
+  nothing (price -1 divided by 10); it sells it at the top price and half
+  again.
+- `voyage.cpp`: pirates carry the new guns, better ones later in the
+  voyage; the survey scanner halves the danger of a landing and adds half
+  to the finds.
+
 ## Folders and logging
 
 - The screens (`cuss/`) are read beside the program, wherever it starts;
   the save, scores and log go to `$XDG_STATE_HOME/rogue-star` (or
   `~/.local/state/rogue-star`, or Application Support on macOS).
 - `ROGUESTAR_LOG=1` logs every main-screen key with cash and debt,
-  arrivals, pirates, surveys and endings to `rogue-star.log` there.
+  arrivals, pirates, battle results, parts bought and sold, surveys and
+  endings to `rogue-star.log` there.
   `ROGUESTAR_PIRATES=0..100` forces the pirate chance and
   `ROGUESTAR_SEED=<n>` makes a new voyage repeatable (for testing and the
   preview).

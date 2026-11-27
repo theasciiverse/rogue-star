@@ -28,15 +28,17 @@ struct SP_weapon : public Ship_part_type
   SP_weapon(std::string N = "NULL", int MHP = 0, int M = 0, int C = 0,
                                     int CR = 0,
                                     glyph S = glyph(), int D = 0, int FR = 0,
-                                    int A = 0, int R = 0) :
+                                    int A = 0, int R = 0, int EMP = 0) :
     Ship_part_type(N, MHP, M, C, CR), 
-    symbol (S), damage (D), fire_rate (FR), accuracy (A), range (R) {};
+    symbol (S), damage (D), fire_rate (FR), accuracy (A), range (R),
+    emp (EMP) {};
   virtual bool is_weapon()  { return true; }
   glyph symbol;
   int damage;
   int fire_rate;
   int accuracy;
-  int range;
+  int range;  // Asciiverse: the farthest it reaches, in the battle's units
+  int emp;    // Asciiverse: turns a part it reaches is knocked out (ion guns)
 };
 
 struct SP_armor : public Ship_part_type
@@ -51,13 +53,29 @@ struct SP_armor : public Ship_part_type
   int energy;
 };
 
+// Asciiverse: Whales left one "test device"; these are the devices it
+// stood in for.
+enum Device_kind
+{
+  DEV_NULL = 0,
+  DEV_TARGETING,  // + power to every gun's accuracy
+  DEV_FUEL_TANK,  // + power to the fuel tank
+  DEV_ECM,        // + power to evasion
+  DEV_DRONES,     // repairs power hit points a turn in battle
+  DEV_SCANNER,    // surveys: safer landings, richer finds
+  NUM_DEVICES
+};
+
 struct SP_device : public Ship_part_type
 {
   SP_device(std::string N = "NULL", int MHP = 0, int M = 0, int C = 0,
-                                    int CR = 0) :
-    Ship_part_type(N, MHP, M, C, CR)
+                                    int CR = 0,
+            Device_kind K = DEV_NULL, int P = 0) :
+    Ship_part_type(N, MHP, M, C, CR), kind (K), power (P)
     {};
   virtual bool is_device()  { return true; }
+  Device_kind kind;
+  int power;
 };
 
 struct SP_cargo : public Ship_part_type
@@ -96,10 +114,26 @@ enum Ship_part_id
   SP_PLASMA,
   SP_PLATING,
   SP_SHIELD,
-  SP_DEVICE_TEST,
+  SP_TARGETING,     // targeting unit, was Whales' "test device"; same place, so saves hold
   SP_CARGO_BAY,
   SP_BERTH,
   SP_ENGINE,
+// Asciiverse: new parts go at the end, since saves store a part's place
+  SP_MASS_DRIVER,
+  SP_LASER,
+  SP_MISSILES,
+  SP_ION,
+  SP_HEAVY_PLATING,
+  SP_DEFLECTOR,
+  SP_FUEL_TANK,
+  SP_ECM,
+  SP_DRONES,
+  SP_SCANNER,
+  SP_LARGE_HOLD,
+  SP_QUARTERS,
+  SP_ENGINE_RAW,
+  SP_ENGINE_HYDROGEN,
+  SP_ENGINE_FUSION,
   NUM_SP
 };
 
@@ -182,6 +216,12 @@ struct Ship
 
   int skeleton_crew();
   int full_crew();
+  int bunks();          // Asciiverse: room aboard for crew
+
+// Asciiverse: devices, ranges and the one-engine rule
+  int device_power(Device_kind kind);
+  int weapon_range();   // the longest reach of a working gun
+  void install_engine(Ship_part_type *type);
 
   int armor();
   int shields();

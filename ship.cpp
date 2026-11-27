@@ -112,6 +112,11 @@ int Ship::fuel_remaining()
 {
   Ship_part* engine = get_engine();
   if (engine) {
+// Asciiverse: a fuel tank sold or shot away takes its fuel with it
+    int cap = fuel_cap();
+    if (engine->charge > cap) {
+      engine->charge = cap;
+    }
     return engine->charge;
   }
   return 0;
@@ -120,10 +125,73 @@ int Ship::fuel_remaining()
 int Ship::fuel_cap()
 {
 // TODO: Chaaaaange.
+// Asciiverse: the engine's own 1000, and more for each auxiliary tank
   if (get_engine()) {
-    return 1000;
+    int ret = 1000;
+    for (int i = 0; i < parts.size(); i++) {
+      if (parts[i].type->is_device()) {
+        SP_device* dev = static_cast<SP_device*>(parts[i].type);
+        if (dev->kind == DEV_FUEL_TANK) {
+          ret += dev->power;
+        }
+      }
+    }
+    return ret;
   }
   return 1;
+}
+
+// Asciiverse: what the working devices of one kind add up to
+int Ship::device_power(Device_kind kind)
+{
+  int ret = 0;
+  for (int i = 0; i < parts.size(); i++) {
+    if (parts[i].type->is_device() && parts[i].usable()) {
+      SP_device* dev = static_cast<SP_device*>(parts[i].type);
+      if (dev->kind == kind) {
+        ret += dev->power;
+      }
+    }
+  }
+  return ret;
+}
+
+// Asciiverse: the longest reach among the guns that still work
+int Ship::weapon_range()
+{
+  int ret = 0;
+  for (int i = 0; i < parts.size(); i++) {
+    if (parts[i].type->is_weapon() && parts[i].usable()) {
+      SP_weapon* weap = static_cast<SP_weapon*>(parts[i].type);
+      if (weap->range > ret) {
+        ret = weap->range;
+      }
+    }
+  }
+  return ret;
+}
+
+// Asciiverse: one engine at a time (Whales' "TODO: Limit us to one engine").
+// A new engine replaces the old one; the fuel stays if it burns the same.
+void Ship::install_engine(Ship_part_type *type)
+{
+  if (!type || !type->is_engine()) {
+    return;
+  }
+  int fuel = 0;
+  Good_id new_fuel = static_cast<SP_engine*>(type)->fuel;
+  for (int i = 0; i < parts.size(); i++) {
+    if (parts[i].type->is_engine()) {
+      if (static_cast<SP_engine*>(parts[i].type)->fuel == new_fuel) {
+        fuel = parts[i].charge;
+      }
+      parts.erase(parts.begin() + i);
+      i--;
+    }
+  }
+  Ship_part part(type);
+  part.charge = fuel;
+  parts.push_back(part);
 }
 
 Good_id Ship::fuel_type()
@@ -186,7 +254,8 @@ int Ship::speed()
 int Ship::combat_speed()
 {
   Ship_part* engine = get_engine();
-  if (engine) {
+// Asciiverse: a wrecked or ion-struck engine does not manoeuvre
+  if (engine && engine->usable()) {
     SP_engine* engine_data = static_cast<SP_engine*>(engine->type);
     int ret = engine_data->evasive_speed;
     int mass = total_mass();
@@ -200,7 +269,7 @@ int Ship::combat_speed()
 
 int Ship::evasion()
 {
-  return combat_speed() / 10;
+  return combat_speed() / 10 + device_power(DEV_ECM);  // Asciiverse: ECM
 }
 
 int Ship::fuel_economy()
@@ -328,6 +397,22 @@ int Ship::full_crew()
   int ret = 1;
   for (int i = 0; i < parts.size(); i++) {
     ret += parts[i].type->crew_requirement;
+  }
+  return ret;
+}
+
+// Asciiverse: Whales gave berths bunks and nothing used them; they are the
+// room aboard.  A ship always has room for the crew its parts need.
+int Ship::bunks()
+{
+  int ret = 0;
+  for (int i = 0; i < parts.size(); i++) {
+    if (parts[i].type->is_cargo()) {
+      ret += static_cast<SP_cargo*>(parts[i].type)->bunks;
+    }
+  }
+  if (ret < full_crew() + 10) {
+    ret = full_crew() + 10;
   }
   return ret;
 }

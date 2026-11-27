@@ -15,6 +15,6 @@ Versions are 0.x.0 while unfinished; 1.0.0 when this list is done.
 - [ ] A person plays a voyage to each ending and tunes the numbers
       (travel times against the deadline, prices, pirate odds, salvage)
 - [ ] Patrols and police that care about the criminal reputation
-- [ ] Weapon ranges and more ship parts (Whales' TODOs)
+- [x] Weapon ranges and more ship parts (Whales' TODOs)
 - [ ] Saving the markets' day-to-day drift
 - [ ] Gamepad

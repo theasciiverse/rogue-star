@@ -556,6 +556,89 @@ Press <c=magenta>Enter<c=/> or <c=magenta>Esc<c=/> to close this help.");
   } while (true);
 }
 
+// Asciiverse: one line or two about what a part does, for the dock
+std::string part_description(Ship_part_type *type)
+{
+  std::stringstream ss;
+  if (type->is_weapon()) {
+    SP_weapon* w = static_cast<SP_weapon*>(type);
+    ss << "Gun: damage " << w->damage << ", fires every "
+       << w->fire_rate + 1 << (w->fire_rate ? " turns" : " turn")
+       << ", accuracy " << w->accuracy << ", reach " << w->range << ".";
+    if (w->emp > 0) {
+      ss << "  Knocks a part out for " << w->emp
+         << " turns once shields are down.";
+    }
+  } else if (type->is_armor()) {
+    SP_armor* a = static_cast<SP_armor*>(type);
+    if (a->physical > 0) {
+      ss << "Armor " << a->physical << ".  ";
+    }
+    if (a->energy > 0) {
+      ss << "Shields " << a->energy << ", recharging in battle.  ";
+    }
+  } else if (type->is_device()) {
+    SP_device* d = static_cast<SP_device*>(type);
+    switch (d->kind) {
+      case DEV_TARGETING:
+        ss << "Every gun's accuracy +" << d->power << ".";
+        break;
+      case DEV_FUEL_TANK:
+        ss << "Holds " << d->power << " more units of fuel.";
+        break;
+      case DEV_ECM:
+        ss << "Evasion +" << d->power << ": harder to hit, easier to run.";
+        break;
+      case DEV_DRONES:
+        ss << "Repairs " << d->power << " damage a turn in battle, crew or "
+              "no crew.";
+        break;
+      case DEV_SCANNER:
+        ss << "Surveys: safer landings and richer finds.";
+        break;
+      default:
+        break;
+    }
+  } else if (type->is_cargo()) {
+    SP_cargo* c = static_cast<SP_cargo*>(type);
+    if (c->volume > 0) {
+      ss << "Cargo space " << c->volume << ".  ";
+    }
+    if (c->bunks > 0) {
+      ss << "Bunks for " << c->bunks << " crew.  ";
+    }
+  } else if (type->is_engine()) {
+    SP_engine* e = static_cast<SP_engine*>(type);
+    ss << "Burns " << GOOD_DATA[e->fuel]->name << ".  Speed "
+       << e->interstellar_speed << ", power " << e->power_output
+       << ", evasion " << e->evasive_speed << ", full speed to mass "
+       << e->mass_breakpoint << ".  Replaces yours.";
+  }
+  ss << "  Mass " << type->mass << ", crew " << type->crew_requirement
+     << ", hp " << type->max_hp << ".";
+  return ss.str();
+}
+
+// Asciiverse: the lists beside a scrolled list scroll with it
+static void sync_list_offsets(cuss::interface &iface, std::string lead,
+                              std::string a, std::string b = "")
+{
+  cuss::ele_list* l = static_cast<cuss::ele_list*>(iface.find_by_name(lead));
+  if (!l) {
+    return;
+  }
+  cuss::ele_list* la = static_cast<cuss::ele_list*>(iface.find_by_name(a));
+  if (la) {
+    la->offset = l->offset;
+  }
+  if (!b.empty()) {
+    cuss::ele_list* lb = static_cast<cuss::ele_list*>(iface.find_by_name(b));
+    if (lb) {
+      lb->offset = l->offset;
+    }
+  }
+}
+
 void dock_screen()
 {
   cuss::interface i_dock;
@@ -689,7 +772,43 @@ void dock_screen()
       i_dock.add_data("list_part_amount", partnum_text.str() );
     }
 
+    sync_list_offsets(i_dock, "list_parts_to_buy", "list_parts_to_buy_cost",
+                      "list_part_amount");
+    sync_list_offsets(i_dock, "list_parts_to_repair", "list_part_damage",
+                      "list_repair_cost");
     i_dock.draw(&w_dock);
+// Asciiverse: what the selected part does, under the repairs
+    if (i_dock.selected() &&
+        i_dock.selected()->name == "list_parts_to_buy") {
+      int sel = i_dock.get_int("list_parts_to_buy");
+      Ship_part_type* t = NULL;
+      if (buying_parts && sel + 1 < PARTS.size()) {
+        t = PARTS[sel + 1];
+      } else if (!buying_parts && sel < PLR.parts.size()) {
+        t = PLR.parts[sel].type;
+      }
+      w_dock.clear_area(21, 17, 46, 22);
+      if (t) {
+        std::vector<std::string> lines;
+        std::string word, line, text = part_description(t);
+        std::stringstream words(text);
+        while (words >> word) {
+          if (line.size() + word.size() + 1 > 26) {
+            lines.push_back(line);
+            line = "";
+          }
+          line += (line.empty() ? "" : " ") + word;
+        }
+        if (!line.empty()) {
+          lines.push_back(line);
+        }
+        w_dock.putstr(21, 17, c_white, c_black, t->name);
+        for (int i = 0; i < lines.size() && i < 5; i++) {
+          w_dock.putstr(21, 18 + i, c_ltgray, c_black, lines[i]);
+        }
+      }
+      w_dock.refresh();
+    }
 
     long ch = getch();
 
@@ -731,6 +850,8 @@ total price, you may not make a purchase.  Once you're ready to buy, press \
 When <c=ltblue>selling<c=/> parts, use <c=magenta>Up<c=/>/<c=magenta>Down<c=/> \
 or <c=magenta>J<c=/>/<c=magenta>K<c=/> to scroll through the list, then press \
 <c=magenta>Enter<c=/> to sell the currently-selected part.\n\
+The part selected in the shop is described under the repairs.  A ship \
+carries one engine: buying another trades the old one in.\n\
 <c=ltred>Warning:<c=/> if you sell your engine, you will not be able to travel \
 anywhere until you buy a new one!\n\
 \n\
@@ -766,9 +887,6 @@ Press <c=magenta>Enter<c=/> or <c=magenta>Esc<c=/> to close this help.");
           PLR.parts[i].repair();
         }
       }
-    } else if (ch == 'u' || ch == 'U') { // Upgrade part
-// TODO: This.
-      debugmsg("Not implemented.");
     } else if (ch == '/') { // Toggle buy/sell parts
       buying_parts = !buying_parts;
       if (buying_parts) {
@@ -801,6 +919,16 @@ Press <c=magenta>Enter<c=/> or <c=magenta>Esc<c=/> to close this help.");
 // We add one since the 0th entry in the interface list is really the 1st
 // part in the database.
       int buy_index = i_dock.get_int("list_parts_to_buy") + 1;
+// Asciiverse: a ship carries one engine; picking another engine replaces
+// the one picked before
+      if (PARTS[buy_index]->is_engine()) {
+        for (int i = 1; i < NUM_SP; i++) {
+          if (PARTS[i]->is_engine() && num_buying[i] > 0) {
+            parts_price -= PARTS[i]->cost * num_buying[i];
+            num_buying[i] = 0;
+          }
+        }
+      }
       num_buying[buy_index]++;
       parts_price += PARTS[buy_index]->cost;
       i_dock.set_data("num_cash_after_purchase", PLR.cash - parts_price);
@@ -842,14 +970,45 @@ Press <c=magenta>Enter<c=/> or <c=magenta>Esc<c=/> to close this help.");
             popup("Can't afford that!  You: $%d, price: $%d", PLR.cash,
                   parts_price);
           } else {
-            PLR.cash -= parts_price;
+            bool engine_ok = true;
             for (int i = 1; i < NUM_SP; i++) {
-              for (int n = 0; n < num_buying[i]; n++) {
-                PLR.add_part( PARTS[i] );
+              if (PARTS[i]->is_engine() && num_buying[i] > 0 &&
+                  PLR.get_engine()) {
+                Ship_part* old = PLR.get_engine();
+                engine_ok = query_yn("Trade in your %s for $%d?  %s",
+                  old->type->name.c_str(), old->sell_price(),
+                  (static_cast<SP_engine*>(old->type)->fuel ==
+                   static_cast<SP_engine*>(PARTS[i])->fuel ?
+                   "The fuel stays in the tank." :
+                   "The new engine burns another fuel; the dock buys back "
+                   "what is in the tank."));
               }
-              num_buying[i] = 0;
             }
-            parts_price = 0;
+            if (engine_ok) {
+              PLR.cash -= parts_price;
+              for (int i = 1; i < NUM_SP; i++) {
+                for (int n = 0; n < num_buying[i]; n++) {
+                  if (PARTS[i]->is_engine()) {
+                    if (PLR.get_engine()) {
+                      PLR.cash += PLR.get_engine()->sell_price();
+                      if (PLR.fuel_type() !=
+                          static_cast<SP_engine*>(PARTS[i])->fuel) {
+                        PLR.cash += PLR.fuel_remaining() *
+                                    market->fuel_price(PLR.fuel_type());
+                      }
+                    }
+                    PLR.install_engine( PARTS[i] );
+                  } else {
+                    PLR.add_part( PARTS[i] );
+                  }
+                  voyage_log("bought %s, cash %d", PARTS[i]->name.c_str(),
+                             PLR.cash);
+                }
+                num_buying[i] = 0;
+              }
+              parts_price = 0;
+              i_dock.set_data("num_cash_after_purchase", PLR.cash);
+            }
           }
         } else { // We're SELLING parts.
 // No need to add 1 here.
@@ -858,6 +1017,7 @@ Press <c=magenta>Enter<c=/> or <c=magenta>Esc<c=/> to close this help.");
           if (query_yn("Sell your %s for $%d?", sold->type->name.c_str(),
                        sold->sell_price())) {
             PLR.cash += sold->sell_price();
+            voyage_log("sold %s, cash %d", sold->type->name.c_str(), PLR.cash);
             PLR.parts.erase( PLR.parts.begin() + sell_index );
             std::vector<std::string> parts_owned_names, parts_owned_prices;
             for (int i = 0; i < PLR.parts.size(); i++) {

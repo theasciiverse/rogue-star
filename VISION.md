@@ -47,5 +47,14 @@ the rest:
   again from each world's character on load (the day-to-day drift is not
   saved).
 
-Not done: officers, patrols and police, more ship parts, weapon ranges
-(his TODOs), landing anywhere but the uncharted worlds.
+- **Ranges and parts (his TODOs):** every gun has a reach in the battle's
+  own units (a fight opens at 1000; they lose you past 2500), so a short
+  mass driver wants you close and a laser or missile rack fights from
+  afar. The parts are ours, in his categories: four guns (one an ion
+  cannon that makes his "Fix EMP" crew task matter), heavier armor and
+  shields, devices where he left a "test device" (targeting, a spare fuel
+  tank, ECM, repair drones, a survey scanner), a bigger hold, crew
+  quarters, and an engine for each fuel his market already sold.
+
+Not done: officers, patrols and police, landing anywhere but the
+uncharted worlds.

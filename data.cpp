@@ -19,9 +19,15 @@
   PARTS.push_back( \
     new SP_armor (name, hp, weight, cost, crew, physical, energy ) )
 
-#define NEW_SP_DEVICE(name, hp, weight, cost, crew)\
+#define NEW_SP_DEVICE(name, hp, weight, cost, crew, kind, power)\
   PARTS.push_back( \
-    new SP_device(name, hp, weight, cost, crew) )
+    new SP_device(name, hp, weight, cost, crew, kind, power) )
+
+#define NEW_SP_ION(name, hp, weight, cost, crew, sym, fg, damage, fire_rate,\
+                   acc, range, emp) \
+  PARTS.push_back( \
+    new SP_weapon(name, hp, weight, cost, crew, glyph(sym, fg, c_black),\
+                  damage, fire_rate, acc, range, emp) )
 
 #define NEW_SP_CARGO(name, hp, weight, cost, crew, bunks, volume)\
   PARTS.push_back( \
@@ -81,8 +87,12 @@ void define_parts()
 //  Phys energy
        0, 10);
 
+// Asciiverse: Whales' "test device" became the targeting computer, in the
+// same place in the list so old saves keep their parts.
 //              Name              HP  Mass  Cost Crew
-  NEW_SP_DEVICE ("test device",    1,   1,  3000,  2);
+  NEW_SP_DEVICE ("targeting unit", 6, 10,  9000, 1,
+//  Kind           Power
+    DEV_TARGETING, 2);
 
 //              Name              HP  Mass  Cost Crew Bunks Storage
   NEW_SP_CARGO  ("cargo bay",      5,  40,  4000,  2,  0,   20);
@@ -95,6 +105,59 @@ void define_parts()
 //              FUEL           POWER  MBP Speed Evade
                 GOOD_SOLIDFUEL,  20,  500, 50,    100);
 
+// Asciiverse: more parts, in the order of ship.h's Ship_part_id.  Ranges
+// are in the battle's own units: a fight opens at 1000 and the enemy loses
+// you past 2500.
+
+//              Name              HP  Mass  Cost Crew
+  NEW_SP_WEAP   ("mass driver",   12,  70,  7000,  2,
+//  Sym  FG     Dam Rate Acc Range
+    '=', c_brown, 3,  0,  3,   500);
+
+  NEW_SP_WEAP   ("laser array",    8,  40, 15000,  2,
+    '-', c_ltred, 3,  1,  5,  1800);
+
+  NEW_SP_WEAP   ("missile rack",   8,  50, 18000,  3,
+    '!', c_yellow,12, 3,  4,  2200);
+
+//              Name              HP  Mass  Cost Crew
+  NEW_SP_ION    ("ion cannon",    10,  55, 16000,  2,
+//  Sym  FG      Dam Rate Acc Range EMP
+    '~', c_ltblue, 2,  1,  4,  1200,  3);
+
+//              Name              HP  Mass  Cost Crew
+  NEW_SP_ARMOR  ("heavy plating", 90, 180, 15000,  0,
+//  Phys energy
+      35, 0);
+
+  NEW_SP_ARMOR  ("deflector shield", 14, 35, 18000, 3,
+       0, 20);
+
+//              Name              HP  Mass  Cost Crew Kind          Power
+  NEW_SP_DEVICE ("spare fuel tank", 10, 30, 5000, 0, DEV_FUEL_TANK, 500);
+  NEW_SP_DEVICE ("ECM suite",       6,  15, 11000,  1, DEV_ECM,         4);
+  NEW_SP_DEVICE ("repair drones",   6,  20, 13000,  0, DEV_DRONES,      2);
+  NEW_SP_DEVICE ("survey scanner",  6,  15,  8000,  1, DEV_SCANNER,     1);
+
+//              Name              HP  Mass  Cost Crew Bunks Storage
+  NEW_SP_CARGO  ("large cargo hold", 10, 70, 7000, 3,  0,   40);
+  NEW_SP_CARGO  ("crew quarters",   8,  35,  6000,  1, 50,    0);
+
+//              Name              HP  Mass  Cost Crew
+  NEW_SP_ENGINE ("RF-2 Scoop Drive", 15, 70,  9000, 2,
+//              FUEL           POWER  MBP Speed Evade
+                GOOD_RAWFUEL,    14,  400, 40,     80);
+
+  NEW_SP_ENGINE ("HX-4 H2 Drive", 18,  85, 24000, 3,
+                GOOD_HYDROGEN,   30,  700, 70,    130);
+
+  NEW_SP_ENGINE ("Fusion Torch",  25, 110, 40000,  4,
+                GOOD_URANIUM,    45, 1000, 90,    160);
+
+  if (PARTS.size() != NUM_SP) {
+    debugmsg("define_parts: %d parts for %d ids", int(PARTS.size()),
+             int(NUM_SP));
+  }
 }
 
 #define NEW_EVENT(name, chance, color, desc, ...) \

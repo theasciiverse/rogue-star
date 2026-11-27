@@ -130,7 +130,14 @@ int Planet::sell_price(Good_id good)
 
 int Planet::fuel_price(Good_id good)
 {
-  return buy_price(good) / 10;
+// Asciiverse: a world that doesn't trade this fuel still sells it at the
+// dock, shipped in at the top price and half again (it used to be free)
+  int price = buy_price(good);
+  if (good != GOOD_NULL && price <= 0) {
+    price = (GOOD_DATA[good]->high_value * 3) / 2;
+  }
+  price /= 10;
+  return (price < 1 ? 1 : price);
 }
 
 void Planet::randomize()

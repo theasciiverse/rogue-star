@@ -467,7 +467,14 @@ static Ship make_pirate()
   }
   p.name = PIRATE_NAMES[rng(0, n - 1)];
   p.add_part(SP_ENGINE);
-  p.add_part(SP_PLASMA);
+  // Asciiverse: pirates arm with what they can get; the later in the
+  // voyage, the better the guns
+  switch (rng(0, WORLD.day > 120 ? 3 : 1)) {
+    case 0: p.add_part(SP_MASS_DRIVER); break;
+    case 1: p.add_part(SP_PLASMA);      break;
+    case 2: p.add_part(SP_LASER);       break;
+    case 3: p.add_part(SP_MISSILES);    break;
+  }
   if (WORLD.day > 60 || one_in(2)) {
     p.add_part(SP_PLATING);
   }
@@ -475,7 +482,10 @@ static Ship make_pirate()
     p.add_part(SP_SHIELD);
   }
   if (WORLD.day > 200 && one_in(3)) {
-    p.add_part(SP_PLASMA);
+    p.add_part(one_in(2) ? SP_PLASMA : SP_MASS_DRIVER);
+  }
+  if (WORLD.day > 250 && one_in(4)) {
+    p.add_part(SP_ECM);
   }
   p.crew_amount = rng(8, 14) + WORLD.day / 30;
   return p;
@@ -538,6 +548,8 @@ void voyage_after_travel(int dest)
   battle.add_enemy(pirate);
   battle.init();
   int result = battle.main_loop();
+  voyage_log("battle with %s: %d, crew %d", pirate.name.c_str(), result,
+             PLR.crew_amount);
   if (result == 1) {
     int salvage = rng(800, 2400) + WORLD.day * 5;
     PLR.cash += salvage;
@@ -586,13 +598,20 @@ void voyage_survey()
   report << "A " << here->biome_name << " world, gravity "
          << here->gravity / 100 << "." << (here->gravity / 10) % 10
          << here->gravity % 10 << " g.\n\n";
-  // Heavy worlds are hard on landers and on people
-  if (here->gravity > 150 && rng(1, 100) <= here->gravity / 4) {
+  // Heavy worlds are hard on landers and on people; a survey scanner
+  // picks the landing site and halves the danger
+  int scanner = PLR.device_power(DEV_SCANNER);
+  if (scanner > 0) {
+    report << "<c=ltcyan>Your survey scanner maps the ground before the "
+              "lander goes down.<c=/>\n\n";
+  }
+  if (here->gravity > 150 &&
+      rng(1, 100) <= here->gravity / (scanner > 0 ? 8 : 4)) {
     int lost = rng(1, 3);
     PLR.crew_amount -= lost;
     report << "<c=ltred>The lander comes down hard in the crushing gravity: "
            << lost << " of your crew are killed.<c=/>\n\n";
-  } else if (one_in(4)) {
+  } else if (one_in(scanner > 0 ? 8 : 4)) {
     int lost = rng(1, 2);
     PLR.crew_amount -= lost;
     report << "<c=ltred>Something in the " << here->biome_name
@@ -617,6 +636,9 @@ void voyage_survey()
     return;
   }
   int value = rng(500, 2500) * here->gravity / 100;
+  if (scanner > 0) {
+    value = (value * 3) / 2;
+  }
   PLR.cash += value;
   VOY.finds_value += value;
   report << "The team brings back samples and salvage worth <c=yellow>"
@@ -644,7 +666,7 @@ void voyage_hire_crew()
     popup("There is nobody here to hire.");
     return;
   }
-  int room = PLR.full_crew() + 10 - PLR.crew_amount;
+  int room = PLR.bunks() - PLR.crew_amount;
   if (room <= 0) {
     popup("Your berths are full.");
     return;

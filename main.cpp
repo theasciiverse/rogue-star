@@ -58,7 +58,10 @@ the end of the year <c=yellow>3004<c=/>.  Pay it off and she's yours.\n\n\
 charted worlds, prices that move with the news.\n\n\
 <c=white>Fight.<c=/>  The lanes on the right half of the map are lawless.  \
 Pirates will want a toll: pay it, outrun them, or turn your guns on them \
-and strip their wreck for salvage.\n\n\
+and strip their wreck for salvage.  Every gun has its reach: close in \
+with a mass driver, stand off with lasers and missiles.\n\n\
+<c=white>Outfit.<c=/>  The dock (<c=magenta>D<c=/>) sells guns, armor, \
+shields, devices, holds and engines; select one to see what it does.\n\n\
 <c=white>Explore.<c=/>  Worlds marked <c=magenta>?<c=/> on the star map are \
 off the charts.  Land a survey team (<c=magenta>V<c=/>) for samples, \
 salvage, danger, and, on three of them, fragments of a Precursor star \
