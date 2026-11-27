@@ -6,9 +6,10 @@ but more roguelikelike" (github.com/Whales/rogue-star, C++ on Whales'
 (`LICENSE`, the GPL version 2 text; no file headers, so GPL-2.0-only as
 shipped).
 
-**Status (2026-11-13): evaluated, not packaged.** A prototype: it builds
-unchanged on today's Linux (binary `roguestar`) and its trading loop
-runs, but the exploration and fighting it was named for are not there.
+**Status (2026-11-28): finished into a whole game**, 0.5.0 released and in
+`hub/catalog`, with weapon ranges, fifteen more parts, patrols and police
+and saved price events added since (ROADMAP.md, PATCHES.md). The notes
+below are the 2026-11-13 evaluation of Whales' prototype, kept as history.
 
 ## What exists (built and played 2026-11-13)
 
