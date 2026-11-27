@@ -231,7 +231,7 @@ static int part_index(Ship_part_type* t)
 void voyage_save()
 {
   std::ofstream out(save_path().c_str());
-  out << "rogue-star-save 2\n";
+  out << "rogue-star-save 3\n";
   out << VOY.seed << " " << WORLD.day << " " << VOY.fragments << " "
       << (VOY.vault_revealed ? 1 : 0) << " " << (VOY.debt_cleared ? 1 : 0)
       << " " << VOY.battles_won << " " << VOY.finds_value << "\n";
@@ -264,6 +264,20 @@ void voyage_save()
   // version 2: the law
   out << VOY.arrests << " " << VOY.raids << " " << (VOY.port_checked ? 1 : 0)
       << " " << (VOY.port_closed ? 1 : 0) << "\n";
+  // version 3: the events still moving prices, so the market picks up where
+  // it was (the news text alone used to come back, without its effect)
+  out << WORLD.current_events.size() << "\n";
+  for (int i = 0; i < WORLD.current_events.size(); i++) {
+    Event& ev = WORLD.current_events[i];
+    out << ev.modifiers.size();
+    for (int n = 0; n < ev.modifiers.size(); n++) {
+      Price_modifier& m = ev.modifiers[n];
+      out << " " << int(m.good) << " " << m.planet_id << " "
+          << m.static_change << " " << m.percent_change << " "
+          << m.supply_change << " " << m.demand_change << " " << m.timeout;
+    }
+    out << "\n";
+  }
 }
 
 bool voyage_load()
@@ -272,7 +286,7 @@ bool voyage_load()
   std::string tag;
   int version, vault, cleared;
   if (!(in >> tag >> version) || tag != "rogue-star-save" || version < 1 ||
-      version > 2) {
+      version > 3) {
     return false;
   }
   VOY = Voyage();
@@ -332,6 +346,30 @@ bool voyage_load()
     in >> VOY.arrests >> VOY.raids >> checked >> closed;
     VOY.port_checked = (checked != 0);
     VOY.port_closed = (closed != 0);
+  }
+  if (version >= 3) {
+    int events;
+    in >> events;
+    for (int i = 0; i < events && in.good(); i++) {
+      Event ev("saved", "", 0, c_white, 0);
+      int mods;
+      in >> mods;
+      for (int n = 0; n < mods && in.good(); n++) {
+        Price_modifier m;
+        int good;
+        in >> good >> m.planet_id >> m.static_change >> m.percent_change
+           >> m.supply_change >> m.demand_change >> m.timeout;
+        if (good <= 0 || good >= NUM_GOODS || m.planet_id < -1 ||
+            m.planet_id >= int(PLANETS.size())) {
+          continue;
+        }
+        m.good = Good_id(good);
+        ev.modifiers.push_back(m);
+      }
+      if (!ev.modifiers.empty()) {
+        WORLD.current_events.push_back(ev);
+      }
+    }
   }
   voyage_log("loaded (save version %d)", version);
   return !in.fail();

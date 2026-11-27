@@ -43,9 +43,9 @@ the rest:
 - **Crew:** hire spacers at charted worlds (150 credits each, room for the
   berths' full crew plus ten).
 - **Saving:** the galaxy is rebuilt from its seed, so a save holds the
-  seed, the ship, the date, the news and the surveys; market prices start
-  again from each world's character on load (the day-to-day drift is not
-  saved).
+  seed, the ship, the date, the news, the surveys, the galaxy-wide price
+  drift and the events still moving prices, so the market comes back as
+  it was left.
 
 - **Ranges and parts (his TODOs):** every gun has a reach in the battle's
   own units (a fight opens at 1000; they lose you past 2500), so a short

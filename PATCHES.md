@@ -94,6 +94,13 @@ Whales meant and which choices were made without him.
   end); version 1 saves still load, and a newer version is refused
   rather than misread.
 
+## The market in the save
+
+- `voyage.cpp`: the save (version 3) keeps the events still moving prices
+  (a gas crisis, a civil war, a motherlode), not only their news text, so
+  a loaded voyage's market is the one that was left; before, the news
+  came back without its effect. Versions 1 and 2 still load.
+
 ## Folders and logging
 
 - The screens (`cuss/`) are read beside the program, wherever it starts;

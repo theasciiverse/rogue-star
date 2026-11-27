@@ -16,5 +16,5 @@ Versions are 0.x.0 while unfinished; 1.0.0 when this list is done.
       (travel times against the deadline, prices, pirate odds, salvage)
 - [x] Patrols and police that care about the criminal reputation
 - [x] Weapon ranges and more ship parts (Whales' TODOs)
-- [ ] Saving the markets' day-to-day drift
+- [x] Saving the markets' day-to-day drift
 - [ ] Gamepad
