@@ -231,7 +231,7 @@ static int part_index(Ship_part_type* t)
 void voyage_save()
 {
   std::ofstream out(save_path().c_str());
-  out << "rogue-star-save 1\n";
+  out << "rogue-star-save 2\n";
   out << VOY.seed << " " << WORLD.day << " " << VOY.fragments << " "
       << (VOY.vault_revealed ? 1 : 0) << " " << (VOY.debt_cleared ? 1 : 0)
       << " " << VOY.battles_won << " " << VOY.finds_value << "\n";
@@ -261,7 +261,9 @@ void voyage_save()
     out << WORLD.price_adjustment[i] << " ";
   }
   out << "\n";
-
+  // version 2: the law
+  out << VOY.arrests << " " << VOY.raids << " " << (VOY.port_checked ? 1 : 0)
+      << " " << (VOY.port_closed ? 1 : 0) << "\n";
 }
 
 bool voyage_load()
@@ -269,7 +271,8 @@ bool voyage_load()
   std::ifstream in(save_path().c_str());
   std::string tag;
   int version, vault, cleared;
-  if (!(in >> tag >> version) || tag != "rogue-star-save") {
+  if (!(in >> tag >> version) || tag != "rogue-star-save" || version < 1 ||
+      version > 2) {
     return false;
   }
   VOY = Voyage();
@@ -324,7 +327,13 @@ bool voyage_load()
   for (int i = 0; i < NUM_GOODS; i++) {
     in >> WORLD.price_adjustment[i];
   }
-  voyage_log("loaded");
+  if (version >= 2) {
+    int checked, closed;
+    in >> VOY.arrests >> VOY.raids >> checked >> closed;
+    VOY.port_checked = (checked != 0);
+    VOY.port_closed = (closed != 0);
+  }
+  voyage_log("loaded (save version %d)", version);
   return !in.fail();
 }
 
@@ -451,6 +460,412 @@ bool voyage_check_end()
   return false;
 }
 
+// ---------------------------------------------------------------- the law
+//
+// Whales gave the ship a criminal reputation and wrote down what it should
+// mean (the ship screen's help): police and bounty hunters hunt you more
+// and more persistently, you risk capture at public docks, and pirates who
+// are usually foes may treat you as one of their own.  Nothing raised it.
+// Now raiding merchants, running from or fighting the police raise it; it
+// fades slowly, and paying a fine cuts it to a third.  The left half of
+// the map (the core worlds) is patrolled; the frontier mostly is not.
+
+static bool core_world(int index)
+{
+  return index >= 0 && index < PLANETS.size() && !PLANETS[index].uncharted &&
+         PLANETS[index].posx < 18;
+}
+
+static void add_criminal(int amount, const char* why)
+{
+  PLR.rep_criminal += amount;
+  if (PLR.rep_criminal > 200) {
+    PLR.rep_criminal = 200;
+  }
+  if (PLR.rep_criminal < 0) {
+    PLR.rep_criminal = 0;
+  }
+  voyage_log("criminal %+d (%s), now %d", amount, why, PLR.rep_criminal);
+}
+
+std::string voyage_record_name()
+{
+  if (PLR.rep_criminal <= 0) {
+    return "<c=ltgreen>clean<c=/>";
+  }
+  if (PLR.rep_criminal < 30) {
+    return "<c=yellow>known<c=/>";
+  }
+  if (PLR.rep_criminal < 80) {
+    return "<c=ltred>wanted<c=/>";
+  }
+  return "<c=red>most wanted<c=/>";
+}
+
+static int fine_amount()
+{
+  return 300 + PLR.rep_criminal * 40;
+}
+
+static void name_ship(Ship& s, const char* const* names, const char* prefix)
+{
+  int n = 0;
+  while (names[n]) {
+    n++;
+  }
+  s.name = std::string(prefix) + names[rng(0, n - 1)];
+}
+
+static const char* PATROL_NAMES[] = {
+  "Vigil", "Steadfast", "Warden", "Tally", "Due Process", "Lantern",
+  "Plumb Line", "Fair Weather", NULL
+};
+static const char* HUNTER_NAMES[] = {
+  "Long Odds", "Collector", "Paper Moon", "Quiet Debt", "Ninth Hour",
+  "Small Mercy", NULL
+};
+static const char* MERCHANT_NAMES[] = {
+  "Patient Mule", "Good Margin", "Ore Wagon", "Slow Harvest", "Ledger Maid",
+  "Bulk Rate", "Honest Weight", NULL
+};
+
+// Patrol cutters disable before they destroy: an ion cannon and a laser,
+// and a hydrogen drive that is hard to outrun
+static Ship make_patrol()
+{
+  Ship p;
+  name_ship(p, PATROL_NAMES, "Cutter ");
+  p.add_part(SP_ENGINE_HYDROGEN);
+  p.add_part(SP_ION);
+  p.add_part(SP_LASER);
+  p.add_part(SP_PLATING);
+  p.add_part(WORLD.day > 200 ? SP_DEFLECTOR : SP_SHIELD);
+  p.crew_amount = rng(14, 20) + WORLD.day / 40;
+  return p;
+}
+
+static Ship make_hunter()
+{
+  Ship p;
+  name_ship(p, HUNTER_NAMES, "");
+  p.add_part(PLR.rep_criminal >= 120 ? SP_ENGINE_FUSION : SP_ENGINE_HYDROGEN);
+  p.add_part(SP_MISSILES);
+  p.add_part(SP_MASS_DRIVER);
+  if (PLR.rep_criminal >= 100) {
+    p.add_part(SP_ION);
+  }
+  p.add_part(SP_HEAVY_PLATING);
+  p.add_part(SP_DEFLECTOR);
+  p.add_part(SP_ECM);
+  p.crew_amount = rng(14, 20) + WORLD.day / 40;
+  return p;
+}
+
+static Ship make_merchant()
+{
+  Ship p;
+  name_ship(p, MERCHANT_NAMES, "");
+  p.add_part(SP_ENGINE);
+  p.add_part(SP_CARGO_BAY);  // heavy with cargo, and slow for it
+  p.add_part(SP_CARGO_BAY);
+  p.add_part(SP_CARGO_BAY);
+  p.add_part(SP_PLATING);
+  p.add_part(SP_MASS_DRIVER);
+  p.crew_amount = rng(8, 12);
+  return p;
+}
+
+// Taken in: a fine (doubled after a fight), days in the cells, and the
+// record cut to a third.  What you can't pay goes on the bank's debt.
+static void arrest(bool fought)
+{
+  int fine = fine_amount() * (fought ? 2 : 1);
+  int days = (fought ? 10 : 4);
+  VOY.arrests++;
+  std::stringstream ss;
+  ss << "<c=ltred>ARRESTED.<c=/>\n\nThe Vindicator is boarded and impounded.  "
+     << days << " days in the cells, and a fine of <c=yellow>" << fine
+     << "<c=/> credits.";
+  if (PLR.cash >= fine) {
+    PLR.cash -= fine;
+    ss << "\n\nYou pay it.";
+  } else {
+    int owed = fine - PLR.cash;
+    PLR.cash = 0;
+    PLR.debt += owed;
+    ss << "\n\nYou can't pay it all: the court sends the bank a bill for "
+       << owed << ", and the bank adds it to your debt.";
+  }
+  ss << "\n\nYour record is cleaner for it.";
+  WORLD.advance_days(days);
+  add_criminal(-(PLR.rep_criminal * 2) / 3, "arrested");
+  voyage_log("arrested, fine %d, days %d", fine, days);
+  popup_scrollable("%s", ss.str().c_str());
+}
+
+static int fight(Ship enemy, bool can_surrender, int wingmen = 0,
+                 Ship wing = Ship(), bool runs = false)
+{
+  Battle battle;
+  battle.can_surrender = can_surrender;
+  battle.add_enemy(enemy);
+  battle.enemies[0].runs = runs;
+  for (int i = 0; i < wingmen; i++) {
+    wing.name += (i == 0 ? " II" : " III");
+    battle.add_enemy(wing);
+  }
+  battle.init();
+  int result = battle.main_loop();
+  voyage_log("battle with %s: %d, crew %d", enemy.name.c_str(), result,
+             PLR.crew_amount);
+  return result;
+}
+
+static void salvage(const std::string& name, int extra)
+{
+  int amount = rng(800, 2400) + WORLD.day * 5 + extra;
+  PLR.cash += amount;
+  PLR.rep_combat += 10;
+  VOY.battles_won++;
+  popup("<c=ltgreen>Victory!<c=/>  You board the %s and strip it: %d credits "
+        "in salvage.", name.c_str(), amount);
+}
+
+// A fight with the police or a hunter, and what follows from how it ends
+static void lawful_fight(Ship enemy, int wingmen, bool police)
+{
+  if (police) {
+    add_criminal(25, "fired on the police");
+  }
+  int result = fight(enemy, true, wingmen, enemy);
+  if (result == 1) {
+    if (police) {
+      add_criminal(20, "beat a patrol");
+    }
+    salvage(enemy.name, police ? 0 : 1500);
+  } else if (result == 0) {
+    popup("You got away.");
+  } else if (result == -2) {
+    arrest(true);
+  }
+}
+
+// A patrol stops you
+static void police_stop(bool frontier)
+{
+  Ship cutter = make_patrol();
+  int fine = fine_amount();
+  voyage_log("patrol stop: %s, record %d", cutter.name.c_str(),
+             PLR.rep_criminal);
+  long ch = popup_getkey(
+"<c=ltblue>PATROL<c=/>\n\n"
+"The <c=ltblue>%s<c=/> runs up alongside: \"Vindicator, heave to and\n"
+"prepare to be boarded.\"  Your record: %s.  The fine stands at\n"
+"<c=yellow>%d<c=/> credits.\n\n"
+"<c=magenta>S<c=/>ubmit and pay   <c=magenta>B<c=/>ribe (%d)   "
+"<c=magenta>R<c=/>un for it   <c=magenta>F<c=/>ight",
+    cutter.name.c_str(), voyage_record_name().c_str(), fine, fine / 3);
+  if (ch == 'b' || ch == 'B') {
+    int bribe = fine / 3;
+    int chance = (frontier ? 70 : 40);
+    if (PLR.cash >= bribe && rng(1, 100) <= chance) {
+      PLR.cash -= bribe;
+      voyage_log("bribe %d taken", bribe);
+      popup("The captain pockets %d credits and finds nothing worth "
+            "boarding for.", bribe);
+      return;
+    }
+    add_criminal(10, "offered a bribe");
+    ch = popup_getkey(
+"The captain is not for sale, and now it's on the record.\n\n"
+"<c=magenta>S<c=/>ubmit   <c=magenta>F<c=/>ight");
+    if (ch != 'f' && ch != 'F') {
+      ch = 's';
+    }
+  }
+  if (ch == 'r' || ch == 'R') {
+    int escape = 30 + PLR.evasion() / 2 - cutter.evasion() / 4;
+    if (rng(1, 100) <= escape) {
+      add_criminal(5, "ran from a patrol");
+      popup("You burn for open space and lose the %s in a gas cloud.",
+            cutter.name.c_str());
+      return;
+    }
+    add_criminal(5, "ran from a patrol");
+    popup("The %s's drive is faster.  Its ion cannon comes about.",
+          cutter.name.c_str());
+    // a cutter fires first on a runner, but it isn't firing on the police
+    int result = fight(cutter, true);
+    if (result == 1) {
+      add_criminal(20, "beat a patrol");
+      salvage(cutter.name, 0);
+    } else if (result == 0) {
+      popup("You got away.");
+    } else if (result == -2) {
+      arrest(true);
+    }
+    return;
+  }
+  if (ch == 'f' || ch == 'F') {
+    lawful_fight(cutter, PLR.rep_criminal >= 100 ? 1 : 0, true);
+    return;
+  }
+  // Submit
+  if (PLR.cash >= fine) {
+    PLR.cash -= fine;
+    add_criminal(-(PLR.rep_criminal * 2) / 3, "paid a fine");
+    voyage_log("fine paid %d", fine);
+    popup("The boarding party goes through the ship.  You pay %d credits and "
+          "your record is cleaner for it.", fine);
+  } else {
+    arrest(false);
+  }
+}
+
+// A bounty hunter with your name on a warrant
+static void hunter_attack()
+{
+  Ship hunter = make_hunter();
+  int wing = (PLR.rep_combat >= 60 && PLR.rep_criminal >= 100 ? 1 : 0);
+  voyage_log("bounty hunter: %s, record %d", hunter.name.c_str(),
+             PLR.rep_criminal);
+  long ch = popup_getkey(
+"<c=red>BOUNTY HUNTER<c=/>\n\n"
+"The <c=yellow>%s<c=/> has a warrant with the Vindicator's name on it,\n"
+"%s.  Its captain would rather bring you in alive.\n\n"
+"<c=magenta>S<c=/>urrender   <c=magenta>R<c=/>un for it   "
+"<c=magenta>F<c=/>ight",
+    hunter.name.c_str(),
+    (wing ? "and has brought a friend" : "and the bounty is good"));
+  if (ch == 's' || ch == 'S') {
+    arrest(false);
+    return;
+  }
+  if (ch == 'r' || ch == 'R') {
+    int escape = 25 + PLR.evasion() / 2 - hunter.evasion() / 4;
+    if (rng(1, 100) <= escape) {
+      popup("You give the %s the slip.", hunter.name.c_str());
+      return;
+    }
+    popup("The %s stays on your tail.  You'll have to fight!",
+          hunter.name.c_str());
+  }
+  lawful_fight(hunter, wing, false);
+}
+
+// A merchant on the lane: let it pass, or turn pirate
+static void merchant_meeting(bool core)
+{
+  Ship merchant = make_merchant();
+  long ch = popup_getkey(
+"<c=ltgray>A FREIGHTER<c=/>\n\n"
+"The merchant ship <c=white>%s<c=/> crosses your path, low in the water\n"
+"with cargo and lightly armed.  It will run.%s\n\n"
+"<c=magenta>A<c=/>ttack it   <c=magenta>Enter<c=/> let it pass",
+    merchant.name.c_str(),
+    (PLR.rep_criminal >= 40 ? "  It knows your ship." : ""));
+  if (ch != 'a' && ch != 'A') {
+    return;
+  }
+  VOY.raids++;
+  add_criminal(core ? 20 : 12, "raided a merchant");
+  int result = fight(merchant, false, 0, Ship(), true);
+  if (result == 1) {
+    std::stringstream ss;
+    int cash = rng(200, 1200);
+    PLR.cash += cash;
+    PLR.rep_combat += 5;
+    VOY.battles_won++;
+    ss << "<c=ltred>You take the " << merchant.name << ".<c=/>\n\n"
+       << cash << " credits from its strongbox";
+    Good_id good = Good_id(rng(1, NUM_GOODS - 1));
+    int room = PLR.cargo_remaining() / GOOD_DATA[good]->volume;
+    int amount = rng(5, 20);
+    if (amount > room) {
+      amount = room;
+    }
+    if (amount > 0) {
+      PLR.cargo.add_good(good, amount, 0);
+      ss << ", and " << amount << " " << GOOD_DATA[good]->name
+         << " into your hold";
+    }
+    ss << ".";
+    voyage_log("raid on %s: %d credits, %d of good %d", merchant.name.c_str(),
+               cash, amount, int(good));
+    popup_scrollable("%s", ss.str().c_str());
+    // In the core somebody always calls it in
+    if (core && rng(1, 100) <= 40) {
+      popup("<c=ltblue>A patrol answers the freighter's distress call.<c=/>");
+      police_stop(false);
+    }
+  } else if (result == 0) {
+    popup("The %s gets away, and it will tell the police all about you.",
+          merchant.name.c_str());
+  }
+  // A lost raid ends the voyage on the main screen (no crew left)
+}
+
+// The port police at a core world's dock and market
+bool voyage_port_check()
+{
+  Planet* here = planet_at(PLR.posx, PLR.posy);
+  if (!here || here->uncharted) {
+    return true;
+  }
+  if (VOY.port_closed) {
+    // With too little fuel to reach another dock there is no choice
+    bool can_leave = false;
+    for (int i = 0; i < PLANETS.size(); i++) {
+      if (PLANETS[i].uncharted || &PLANETS[i] == here) {
+        continue;
+      }
+      int dx = PLR.posx - PLANETS[i].posx, dy = PLR.posy - PLANETS[i].posy;
+      int dist = int(sqrt(double(dx * dx + dy * dy)));
+      if (PLR.travel_cost(dist) <= PLR.fuel_remaining()) {
+        can_leave = true;
+      }
+    }
+    if (!can_leave) {
+      popup("Your tanks are too low to reach another dock.  There is nothing "
+            "for it but to walk into the port office on %s.",
+            here->name.c_str());
+      VOY.port_closed = false;
+      arrest(false);
+      return true;
+    }
+    popup("The port police are watching your berth.  Better not show your "
+          "face on %s again this visit.", here->name.c_str());
+    return false;
+  }
+  if (VOY.port_checked || here->posx >= 18 || PLR.rep_criminal < 30) {
+    return true;
+  }
+  VOY.port_checked = true;
+  int chance = (PLR.rep_criminal - 20) / 2;
+  if (chance > 60) {
+    chance = 60;
+  }
+  if (rng(1, 100) > chance) {
+    return true;
+  }
+  voyage_log("port police on %s", here->name.c_str());
+  long ch = popup_getkey(
+"<c=ltblue>PORT POLICE<c=/>\n\n"
+"An officer at the dock on %s looks at the Vindicator's papers, then at\n"
+"you, then reaches for a radio.  Your record: %s.\n\n"
+"<c=magenta>S<c=/>urrender   <c=magenta>C<c=/>ast off before they board",
+    here->name.c_str(), voyage_record_name().c_str());
+  if (ch == 's' || ch == 'S') {
+    arrest(false);
+    return true;
+  }
+  VOY.port_closed = true;
+  add_criminal(5, "slipped the port police");
+  popup("You cast off with the cargo hatch still open.  No dock and no "
+        "market for you on %s this visit.", here->name.c_str());
+  return false;
+}
+
 // ---------------------------------------------------------------- pirates
 
 static const char* PIRATE_NAMES[] = {
@@ -496,6 +911,50 @@ void voyage_after_travel(int dest)
   if (dest < 0 || dest >= PLANETS.size()) {
     return;
   }
+  VOY.port_checked = false;
+  VOY.port_closed = false;
+  bool core = core_world(dest);
+  int crim = PLR.rep_criminal;
+
+  // Asciiverse: one meeting a trip at most: bounty hunters, then the
+  // police, then a merchant, then pirates.  ROGUESTAR_ENCOUNTER forces one
+  // (hunter, patrol, merchant, pirates) for testing.
+  const char* forced = getenv("ROGUESTAR_ENCOUNTER");
+  std::string force_enc = (forced ? forced : "");
+
+  int hunter_chance = (crim >= 60 ? (crim - 40) / 4 : 0);
+  if (hunter_chance > 35) {
+    hunter_chance = 35;
+  }
+  if (force_enc == "hunter" ||
+      (force_enc.empty() && rng(1, 100) <= hunter_chance)) {
+    hunter_attack();
+    return;
+  }
+
+  // Patrols keep the core lanes; on the frontier they come out only for
+  // the wanted
+  int patrol_chance = 0;
+  if (core) {
+    patrol_chance = (crim > 0 ? 25 + crim / 2 : 0);
+  } else if (crim >= 30) {
+    patrol_chance = crim / 8;
+  }
+  if (patrol_chance > 85) {
+    patrol_chance = 85;
+  }
+  if (force_enc == "patrol" ||
+      (force_enc.empty() && rng(1, 100) <= patrol_chance)) {
+    police_stop(!core);
+    return;
+  }
+
+  if (force_enc == "merchant" ||
+      (force_enc.empty() && rng(1, 100) <= 10)) {
+    merchant_meeting(core);
+    return;
+  }
+
   // Out past the core worlds (the right half of the map) the lanes are
   // lawless; the left half is patrolled.
   int chance = 10;
@@ -506,17 +965,39 @@ void voyage_after_travel(int dest)
     chance += 10;
   }
   chance += PLR.cash / 4000;  // fat purses draw attention
+  chance -= PLR.rep_combat / 20;  // and a deadly name keeps them off
+  if (chance < 3) {
+    chance = 3;
+  }
   const char* force = getenv("ROGUESTAR_PIRATES");  // for testing: 0 to 100
   if (force && *force) {
     chance = atoi(force);
   }
+  if (force_enc == "pirates") {
+    chance = 100;
+  }
   voyage_log("arrived at %s, pirate chance %d", PLANETS[dest].name.c_str(),
              chance);
+  if (!force_enc.empty() && force_enc != "pirates") {
+    return;
+  }
   if (rng(1, 100) > chance) {
     return;
   }
   Ship pirate = make_pirate();
   voyage_log("pirates: %s", pirate.name.c_str());
+  // Pirates who know your name may count you as one of their own
+  int friendly = crim / 2;
+  if (friendly > 70) {
+    friendly = 70;
+  }
+  if (crim >= 40 && rng(1, 100) <= friendly) {
+    voyage_log("pirates waved us through");
+    popup("The <c=yellow>%s<c=/> drops out of the dark, reads your "
+          "transponder and dips its guns.  \"No toll for one of us, "
+          "Vindicator.  Good hunting.\"", pirate.name.c_str());
+    return;
+  }
   int toll = PLR.cash / 5;
   if (toll < 300) {
     toll = 300;
@@ -525,8 +1006,30 @@ void voyage_after_travel(int dest)
 "<c=ltred>PIRATES!<c=/>\n\n"
 "The <c=yellow>%s<c=/> drops out of the dark across your bow.  Its captain\n"
 "wants <c=yellow>%d<c=/> credits to let you pass.\n\n"
-"<c=magenta>F<c=/>ight   <c=magenta>R<c=/>un for it   <c=magenta>P<c=/>ay the toll",
-    pirate.name.c_str(), toll);
+"<c=magenta>F<c=/>ight   <c=magenta>R<c=/>un for it   <c=magenta>P<c=/>ay the toll"
+"%s",
+    pirate.name.c_str(), toll,
+    (core ? "   <c=magenta>C<c=/>all the patrol" : ""));
+  if (core && (ch == 'c' || ch == 'C')) {
+    // The patrol comes if it can, and looks at you too
+    if (rng(1, 100) <= 60) {
+      voyage_log("called the patrol: it came");
+      if (PLR.rep_criminal >= 30) {
+        popup("A patrol cutter answers and the %s runs for the dark.  Then "
+              "the cutter turns its attention to you.", pirate.name.c_str());
+        police_stop(false);
+      } else {
+        popup("A patrol cutter answers your call, and the %s runs for the "
+              "dark rather than face it.", pirate.name.c_str());
+      }
+      return;
+    }
+    voyage_log("called the patrol: nobody came");
+    popup("Nobody answers.  The %s's captain laughs over the channel: "
+          "\"Fight or pay, Vindicator.\"", pirate.name.c_str());
+    ch = popup_getkey("<c=magenta>F<c=/>ight   <c=magenta>P<c=/>ay the toll "
+                      "(%d)", toll);
+  }
   if (ch == 'p' || ch == 'P') {
     if (PLR.cash >= toll) {
       PLR.cash -= toll;
@@ -544,19 +1047,9 @@ void voyage_after_travel(int dest)
     }
     popup("The %s is faster.  You'll have to fight!", pirate.name.c_str());
   }
-  Battle battle;
-  battle.add_enemy(pirate);
-  battle.init();
-  int result = battle.main_loop();
-  voyage_log("battle with %s: %d, crew %d", pirate.name.c_str(), result,
-             PLR.crew_amount);
+  int result = fight(pirate, false);
   if (result == 1) {
-    int salvage = rng(800, 2400) + WORLD.day * 5;
-    PLR.cash += salvage;
-    PLR.rep_combat += 10;
-    VOY.battles_won++;
-    popup("<c=ltgreen>Victory!<c=/>  You board the %s and strip it: %d credits "
-          "in salvage.", pirate.name.c_str(), salvage);
+    salvage(pirate.name, 0);
   } else if (result == 0) {
     popup("You got away.");
   }
@@ -702,6 +1195,7 @@ void voyage_overlay(Window& w)
   frag << "Chart fragments: " << VOY.fragments << " of 3";
   w.putstr(10, 17, c_ltgray, c_black, crew.str());
   w.putstr(10, 18, (VOY.fragments ? c_pink : c_ltgray), c_black, frag.str());
+  w.putstr(10, 19, c_ltgray, c_black, "Record: " + voyage_record_name());
   w.putstr(10, 20, c_dkgray, c_black, "V  survey this world");
   w.putstr(10, 21, c_dkgray, c_black, "H  hire crew");
 }

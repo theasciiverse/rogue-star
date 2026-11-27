@@ -29,6 +29,7 @@ void Battle::add_enemy(Ship enemy)
   tmp.crew   = CREW_REPAIR;
   tmp.engine = ENGINE_CLOSE;
   tmp.range  = 1000;
+  tmp.runs   = false;
   enemies.push_back(tmp);
 }
 
@@ -297,7 +298,7 @@ void Battle::enemy_turn()
 void Battle::fire_guns(Ship &shooter, Crew_task shooter_crew, Ship &target,
                        int range, bool player)
 {
-  bool held = false;
+  bool held = false, fired = false;
   for (int i = 0; i < shooter.parts.size(); i++) {
     if (!shooter.parts[i].type->is_weapon() || !shooter.parts[i].usable()) {
       continue;
@@ -312,6 +313,7 @@ void Battle::fire_guns(Ship &shooter, Crew_task shooter_crew, Ship &target,
       continue;
     }
     shooter.parts[i].charge = 0;
+    fired = true;
     std::stringstream mess_text;
     if (player) {
       mess_text << "You fire your " << weap_data->name << " at " <<
@@ -333,7 +335,7 @@ void Battle::fire_guns(Ship &shooter, Crew_task shooter_crew, Ship &target,
       add_message(player ? "You miss!" : "They miss!");
     }
   }
-  if (held && player) {
+  if (held && !fired && player) {
     std::stringstream mess_text;
     mess_text << "The " << target.name << " is out of reach (range " << range
               << "); guns holding.";
@@ -407,7 +409,9 @@ void Battle::enemy_orders(Combat_ship &en)
   }
   en.crew = (emp ? CREW_EMP_REPAIR : (damaged ? CREW_REPAIR : CREW_WEAPONS));
   int reach = en.ship.weapon_range();
-  if (reach == 0) {
+  if (en.runs) {
+    en.engine = ENGINE_FLEE;
+  } else if (reach == 0) {
     en.engine = (emp ? ENGINE_EVADE : ENGINE_FLEE);
   } else if (en.range > reach - 100) {
     en.engine = ENGINE_CLOSE;

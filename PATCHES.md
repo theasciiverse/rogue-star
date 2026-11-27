@@ -66,17 +66,47 @@ Whales meant and which choices were made without him.
   voyage; the survey scanner halves the danger of a landing and adds half
   to the finds.
 
+## Patrols, police and the criminal record
+
+- `voyage.cpp`, `voyage.h`: Whales' criminal reputation (shown on the ship
+  screen, with his help text promising police, bounty hunters, capture at
+  docks and friendlier pirates) had nothing raising it or reading it.
+  Now: merchant freighters on the lanes can be let pass or raided (they
+  run; their strongbox and some cargo are the prize); raiding, running
+  from a patrol, bribing badly and firing on the police raise the record;
+  it fades a point every four days; a fine or an arrest cuts it to a
+  third. Patrol cutters (ion cannon, laser, hydrogen drive) stop those
+  with a record on the core lanes (the left half of the map) and the
+  wanted on the frontier: submit and pay, bribe, run or fight. Bounty
+  hunters come for the wanted anywhere, with a friend for the most
+  notorious. Port police at core docks and markets may recognise you:
+  surrender, or cast off and do without that port this visit. Arrest is
+  days in the cells and a fine; what can't be paid goes on the debt.
+  Pirates may wave a known criminal through, and in the core you can call
+  a patrol on them. Combat reputation keeps pirates off a little.
+- `battle.cpp`, `battle.h`: police and hunters take prisoners (S
+  surrenders); a merchant runs instead of fighting.
+- `ship.cpp`: the criminal record fades in `update_rep`.
+- `interface.cpp`: the port police check before the market and the dock;
+  the main screen shows your record; travelling to the world you are on
+  is refused (it took no time and rolled the encounters again).
+- The save is version 2 (the law's counters and the port's state at the
+  end); version 1 saves still load, and a newer version is refused
+  rather than misread.
+
 ## Folders and logging
 
 - The screens (`cuss/`) are read beside the program, wherever it starts;
   the save, scores and log go to `$XDG_STATE_HOME/rogue-star` (or
   `~/.local/state/rogue-star`, or Application Support on macOS).
 - `ROGUESTAR_LOG=1` logs every main-screen key with cash and debt,
-  arrivals, pirates, battle results, parts bought and sold, surveys and
-  endings to `rogue-star.log` there.
+  arrivals, pirates, patrols, hunters, merchants, the port police, every
+  change to the criminal record, battle results, parts bought and sold,
+  surveys and endings to `rogue-star.log` there.
   `ROGUESTAR_PIRATES=0..100` forces the pirate chance and
   `ROGUESTAR_SEED=<n>` makes a new voyage repeatable (for testing and the
-  preview).
+  preview). `ROGUESTAR_ENCOUNTER=hunter|patrol|merchant|pirates` forces
+  that meeting on every trip.
 
 ## Packaging (new files)
 

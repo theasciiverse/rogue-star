@@ -294,6 +294,9 @@ void trade_screen()
     popup("Nobody lives here.  There is no market on an uncharted world.");
     return;
   }
+  if (!voyage_port_check()) {  // Asciiverse: the port police
+    return;
+  }
 
   cuss::interface i_trade;
   if (!i_trade.load_from_file("cuss/i_trade.cuss")) {
@@ -656,6 +659,9 @@ void dock_screen()
   }
   if (!market) {
     debugmsg("Somehow got to the dock while not at a planet!");
+    return;
+  }
+  if (!voyage_port_check()) {  // Asciiverse: the port police
     return;
   }
 
@@ -1613,7 +1619,9 @@ menu.\n\
 Press <c=magenta>Enter<c=/> or <c=magenta>Esc<c=/> to close this help.");
     } else if (ch == '\n') {
 // Travel to selected planet
-      if (PLR.fuel_remaining() < tcost) {
+      if (dest->posx == PLR.posx && dest->posy == PLR.posy) {
+        popup("You are already at %s.", dest->name.c_str());  // Asciiverse
+      } else if (PLR.fuel_remaining() < tcost) {
         popup("You do not have sufficient fuel (<c=red>%d<c=/>/%d)!",
               PLR.fuel_remaining(), tcost);
       } else {

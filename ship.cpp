@@ -62,6 +62,11 @@ void Ship::add_part(Ship_part part)
 
 void Ship::update_rep()
 {
+// Asciiverse: a criminal name fades if you lie low
+  if (rep_criminal > 0 && WORLD.day % 4 == 0) {
+    rep_criminal--;
+  }
+
   if (trade_volume > 0) {
     int accel_change = trade_volume / 100;
     rep_trade_accel += accel_change;

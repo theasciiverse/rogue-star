@@ -60,6 +60,11 @@ charted worlds, prices that move with the news.\n\n\
 Pirates will want a toll: pay it, outrun them, or turn your guns on them \
 and strip their wreck for salvage.  Every gun has its reach: close in \
 with a mass driver, stand off with lasers and missiles.\n\n\
+<c=white>The law.<c=/>  Patrols keep the core lanes (the left half of the \
+map).  Raid a merchant, run from a patrol or fire on one, and you earn a \
+criminal record: patrols stop you, port police wait at the docks, bounty \
+hunters come looking, and pirates start treating you as one of their own.  \
+Pay a fine and the record shrinks; lie low and it fades.\n\n\
 <c=white>Outfit.<c=/>  The dock (<c=magenta>D<c=/>) sells guns, armor, \
 shields, devices, holds and engines; select one to see what it does.\n\n\
 <c=white>Explore.<c=/>  Worlds marked <c=magenta>?<c=/> on the star map are \

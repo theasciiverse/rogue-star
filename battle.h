@@ -50,6 +50,7 @@ struct Combat_ship
   Engine_task engine;
   int range;
 // TODO: Morale?  Objective?
+  bool runs;  // Asciiverse: a merchant runs for it rather than fight
 };
 
 struct Battle

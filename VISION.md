@@ -56,5 +56,14 @@ the rest:
   tank, ECM, repair drones, a survey scanner), a bigger hold, crew
   quarters, and an engine for each fuel his market already sold.
 
-Not done: officers, patrols and police, landing anywhere but the
-uncharted worlds.
+- **The law (his reputation, our rules):** his ship screen already said
+  what a criminal name should bring: police and bounty hunters hunting you
+  harder, capture at public docks, pirates who might treat you as one of
+  their own. We gave it causes (raiding merchants, running from or
+  fighting the police) and those consequences, with patrols on the core
+  lanes (the left half of the map, the same line the pirates' lawless
+  frontier already used), fines and arrests that clean the record, and a
+  record that fades if you lie low.
+
+Not done: officers, licences (his help text mentions them being revoked),
+a black market, landing anywhere but the uncharted worlds.
