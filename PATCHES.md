@@ -36,9 +36,10 @@ Whales meant and which choices were made without him.
   the battle screen lists your guns with their reach and state. His two
   copies of the firing code are one (`fire_guns`), as his own TODO asked,
   and the crew, shields and repairs are one `upkeep` for both sides. The
-  enemy's crew bonus no longer came from your crew's task (a bug). The
-  enemy now closes until its guns reach, then holds and evades, fixes ion
-  damage first, and runs with no gun working; a ship whose guns are all
+  enemy's crew bonus no longer came from your crew's task (a bug). An
+  enemy that outranges you stands off beyond your reach and fires from
+  there; any other closes right in, as his always did. It fixes ion
+  damage first and runs with no gun working; a ship whose guns are all
   wrecked strikes its colours. A part destroyed by a hit no longer leaves
   the message reading past the end of the list.
 - `ship.h`, `ship.cpp`, `data.cpp`: fifteen new parts, added after his

@@ -394,8 +394,9 @@ void Battle::upkeep(Ship &ship, Crew_task ship_crew)
   }
 }
 
-// The enemy closes until its guns reach, then holds there and evades; with
-// no gun working it runs.  Its crew fixes ion damage first, then repairs.
+// A ship that outranges you stands off beyond your guns' reach and fires
+// from there; any other closes right in, as Whales' always did.  With no
+// gun working it runs.  Its crew fixes ion damage first, then repairs.
 void Battle::enemy_orders(Combat_ship &en)
 {
   bool emp = false, damaged = false;
@@ -413,10 +414,20 @@ void Battle::enemy_orders(Combat_ship &en)
     en.engine = ENGINE_FLEE;
   } else if (reach == 0) {
     en.engine = (emp ? ENGINE_EVADE : ENGINE_FLEE);
-  } else if (en.range > reach - 100) {
-    en.engine = ENGINE_CLOSE;
   } else {
-    en.engine = ENGINE_EVADE;
+    int yours = PLR.weapon_range();
+    if (reach > yours + 200) {
+      int want = yours + 100;  // out of your reach, inside its own
+      if (en.range > reach - 100) {
+        en.engine = ENGINE_CLOSE;
+      } else if (en.range < want) {
+        en.engine = ENGINE_FLEE;
+      } else {
+        en.engine = ENGINE_EVADE;
+      }
+    } else {
+      en.engine = ENGINE_CLOSE;
+    }
   }
 }
 
