@@ -4,7 +4,28 @@
 #include <cstring>
 #include <sstream>
 #include "window.h"
+#include <cstdlib>
+#include <termios.h>
+#include <unistd.h>
 #include "cuss.h"
+
+// Asciiverse, 2026: see checked_getch() in window.h.
+static bool terminal_gone()
+{
+ struct termios t;
+ return tcgetattr(STDIN_FILENO, &t) != 0;
+}
+
+long checked_getch()
+{
+ long ch = wgetch(stdscr);
+ if (ch == ERR && terminal_gone()) {
+  endwin();
+  exit(0);
+ }
+ return ch;
+}
+
 
 bool parse_color_tags(std::string text, std::vector<std::string> &segments,
                       std::vector<long> &color_pairs, nc_color fg = c_white,
