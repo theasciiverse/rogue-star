@@ -3,6 +3,7 @@
 
 #include <curses.h>
 
+#ifndef _WIN32
 // Asciiverse, 2026: every key read goes through checked_getch(). Once the
 // terminal is gone, getch() returns ERR at once, every time, so a key loop
 // spun at full CPU for ever if no hangup signal ended the game (one started
@@ -11,6 +12,7 @@
 long checked_getch();
 #undef getch
 #define getch() checked_getch()
+#endif
 #include <vector>
 #include <list>
 #include "glyph.h"

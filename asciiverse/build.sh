@@ -15,9 +15,10 @@ CXX="${CXX:-c++}"
 CXXFLAGS="${CXXFLAGS:--O2}"
 LDFLAGS="${LDFLAGS:-}"
 LIBS="${LIBS:--lncurses}"
-rm -rf obj roguestar
+rm -rf obj roguestar roguestar.exe
 mkdir -p out
 make -j"${JOBS:-2}" roguestar \
   CXX="$CXX" WARNINGS= DEBUG= OTHERS="$CXXFLAGS" LDFLAGS="$LDFLAGS $LIBS"
-mv roguestar out/roguestar
+# Windows (MSYS2): the linker names it roguestar.exe
+if [ -f roguestar.exe ]; then mv roguestar.exe out/roguestar.exe; else mv roguestar out/roguestar; fi
 echo "built roguestar"

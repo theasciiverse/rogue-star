@@ -13,9 +13,12 @@ target="$1"
 stage=stage/rogue-star
 rm -rf stage
 mkdir -p "$stage/cuss" dist
-cp out/roguestar LICENSE "$stage/"
+if [ -f out/roguestar.exe ]; then cp out/roguestar.exe LICENSE "$stage/"; else cp out/roguestar LICENSE "$stage/"; fi
 cp README.md "$stage/README.upstream.md"
 cp asciiverse/README.txt "$stage/README.txt"
 cp cuss/*.cuss "$stage/cuss/"
-tar -czf "dist/rogue-star-$target.tar.gz" -C "$stage" .
+case $target in
+  *-windows-*) (cd "$stage" && zip -qr "../../dist/rogue-star-$target.zip" .) ;;
+  *) tar -czf "dist/rogue-star-$target.tar.gz" -C "$stage" . ;;
+esac
 ls dist

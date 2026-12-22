@@ -5,10 +5,13 @@
 #include <sstream>
 #include "window.h"
 #include <cstdlib>
+#ifndef _WIN32
 #include <termios.h>
 #include <unistd.h>
+#endif
 #include "cuss.h"
 
+#ifndef _WIN32
 // Asciiverse, 2026: see checked_getch() in window.h.
 static bool terminal_gone()
 {
@@ -25,6 +28,7 @@ long checked_getch()
  }
  return ch;
 }
+#endif
 
 
 bool parse_color_tags(std::string text, std::vector<std::string> &segments,

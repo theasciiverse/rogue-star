@@ -116,8 +116,27 @@ Whales meant and which choices were made without him.
   preview). `ROGUESTAR_ENCOUNTER=hunter|patrol|merchant|pirates` forces
   that meeting on every trip.
 
+## Windows (x64 and ARM64)
+
+Built in MSYS2 with clang (UCRT64 for x64, CLANGARM64 for ARM64) against
+PDCurses 3.9 in the Windows console, linked statically
+(`asciiverse/win-pdcurses.sh` pins it), as `roguestar.exe` in
+`rogue-star-<target>.zip`. What had to change, all under `_WIN32`:
+
+- `window.h`, `window.cpp`: `checked_getch()` (which ends the game when
+  the terminal is gone, through `tcgetattr()`) is Unix only; on Windows
+  `getch()` is curses' own.
+- `files.cpp`: MinGW's `dirent` has no `d_type`, so directories are told
+  apart with `stat()`.
+- `voyage.cpp`: the program's folder comes from `GetModuleFileNameA()`
+  (declared by hand: `<windows.h>` defines `interface`, a name the game
+  uses), folders are made with Windows' one-argument `mkdir()`, and the
+  save, scores and log go to `%APPDATA%\rogue-star`.
+
 ## Packaging (new files)
 
+- `asciiverse/win-pdcurses.sh`: PDCurses 3.9 for the Windows build,
+  pinned by its commit.
 - `asciiverse/build.sh`, `asciiverse/package.sh`, `asciiverse/README.txt`,
   `asciiverse/record.sh` and the preview `asciiverse/rogue-star.cast`.
 - `.github/workflows/release.yml`: static Linux (Alpine, musl, x86-64 and

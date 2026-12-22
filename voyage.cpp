@@ -28,6 +28,13 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif
+#ifdef _WIN32
+// Asciiverse: the one Windows call needed, declared here: <windows.h>
+// defines `interface` and other names this code uses
+#include <direct.h>
+extern "C" __declspec(dllimport) unsigned long __stdcall
+GetModuleFileNameA(void* module, char* name, unsigned long size);
+#endif
 
 Voyage VOY;
 
@@ -52,7 +59,18 @@ static const int DEBT_LIMIT = 30000;
 static std::string exe_dir()
 {
   char buf[PATH_MAX];
-#ifdef __APPLE__
+#if defined(_WIN32)
+  unsigned long n = GetModuleFileNameA(NULL, buf, sizeof(buf));
+  if (n == 0 || n >= sizeof(buf)) {
+    return "";
+  }
+  std::string p(buf);
+  for (size_t i = 0; i < p.size(); i++) {
+    if (p[i] == '\\') {
+      p[i] = '/';
+    }
+  }
+#elif defined(__APPLE__)
   uint32_t size = sizeof(buf);
   if (_NSGetExecutablePath(buf, &size) != 0) {
     return "";
@@ -78,7 +96,11 @@ static void make_dirs(const std::string& path)
 {
   for (size_t i = 1; i <= path.size(); i++) {
     if (i == path.size() || path[i] == '/') {
+#ifdef _WIN32
+      mkdir(path.substr(0, i).c_str());
+#else
       mkdir(path.substr(0, i).c_str(), 0755);
+#endif
     }
   }
 }
@@ -97,7 +119,12 @@ void voyage_set_directories()
   }
   const char* home = getenv("HOME");
   std::string state;
-#ifdef __APPLE__
+#if defined(_WIN32)
+  const char* appdata = getenv("APPDATA");
+  if (appdata && *appdata) {
+    state = std::string(appdata) + "/rogue-star";
+  }
+#elif defined(__APPLE__)
   if (home) {
     state = std::string(home) + "/Library/Application Support/rogue-star";
   }
